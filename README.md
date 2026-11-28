@@ -1,4 +1,4 @@
-# AI Stock Research Agent — v1
+# Stock Research Agent — v1
 
 A Python learning project (the third one, after the **weather-api-project**
 and the **stock-market-analytics** dashboard). Type a stock symbol and the
@@ -41,7 +41,7 @@ web app with charts and download buttons.
 
 ```bash
 # 1. Go into the project folder
-cd ai-stock-research-agent
+cd stock-research-agent
 
 # 2. Make a virtual environment (keeps the packages tidy)
 python3 -m venv .venv
