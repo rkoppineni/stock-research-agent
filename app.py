@@ -36,6 +36,50 @@ st.title("📈 AI Stock Research Agent")
 st.warning("⚠️ " + DISCLAIMER)
 
 # ---------------------------------------------------------------------------
+# Top 5 screener — AI stocks scoring 85+
+# ---------------------------------------------------------------------------
+WATCHLIST = ["NVDA", "MSFT", "GOOGL", "AMZN", "AMD",
+             "AVGO", "PLTR", "META", "ORCL", "TSLA"]
+MIN_SCORE = 85
+
+st.subheader("🏆 Top 5 AI Stocks (Score 85+)")
+if st.button("Run Top 5 Screener"):
+    results = []
+    progress = st.progress(0)
+    for i, sym in enumerate(WATCHLIST, start=1):
+        with st.spinner(f"Researching {sym} ({i}/{len(WATCHLIST)})..."):
+            try:
+                r = build_report(sym)
+                results.append({
+                    "Ticker": r["ticker"],
+                    "Company": r["company"]["name"],
+                    "AI Score": r["ai_score"],
+                    "Recommendation": r["recommendation"],
+                    "Risk": r["risk_level"],
+                    "Price": r["company"]["current_price"],
+                })
+            except Exception as exc:
+                st.warning(f"{sym} failed: {exc}")
+        progress.progress(i / len(WATCHLIST))
+    top5 = sorted([x for x in results if x["AI Score"] >= MIN_SCORE],
+                  key=lambda x: x["AI Score"], reverse=True)[:5]
+    st.session_state["top5"] = top5
+    st.session_state["screened_all"] = results
+
+if "top5" in st.session_state:
+    if st.session_state["top5"]:
+        st.dataframe(pd.DataFrame(st.session_state["top5"]),
+                     use_container_width=True)
+    else:
+        st.info("No stock scored 85 or above in this run. "
+                "Scores for all 10 are below.")
+    with st.expander("See all 10 scores"):
+        st.dataframe(pd.DataFrame(sorted(
+            st.session_state["screened_all"],
+            key=lambda x: x["AI Score"], reverse=True)),
+            use_container_width=True)
+        
+# ---------------------------------------------------------------------------
 # Input
 # ---------------------------------------------------------------------------
 ticker = st.text_input("Stock symbol", value="NVDA").upper().strip()
