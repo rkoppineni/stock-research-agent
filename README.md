@@ -1,0 +1,145 @@
+# AI Stock Research Agent — v1
+
+A Python learning project (the third one, after the **weather-api-project**
+and the **stock-market-analytics** dashboard). Type a stock symbol and the
+agent researches the company for you: live prices, financials, news,
+competitors and technical indicators — then scores it on 7 transparent
+criteria and writes a full report.
+
+## What it does
+
+Enter a symbol such as `NVDA` and the agent independently retrieves and
+analyzes:
+
+- **Historical stock performance** — 1 month, 6 months, 1 year, 5 years
+  (plus 5-year annualised return and annualised volatility)
+- **Revenue, earnings and financial ratios** — margins, ROE, P/E,
+  dividend yield
+- **Company business portfolio** — sector, industry, business summary
+  from yfinance
+- **Balance sheet, cash flow and debt** — total debt, total assets,
+  operating cash flow, free cash flow, debt/equity, current ratio
+- **Latest company news and market sentiment** — recent headlines from
+  yfinance (keyword-based tone score, labelled as such)
+- **Competitor and industry comparison** — 1-year return, gross margin,
+  market cap for peers
+- **Technical indicators** — RSI (14), MACD, SMA 50/200, EMA 20/50,
+  computed by hand with pandas
+- **Stock valuation and growth potential** — P/E, revenue/earnings growth
+- **Business opportunities and investment risks** — plain-language flags
+  derived from the real numbers
+- **Short-term and long-term outlook** — growth outlook and a 1–5 year
+  horizon
+- **AI Research Score + recommendation** — see the scoring model below
+
+Output: a JSON report and an Excel report (one sheet per section:
+Summary, Score Breakdown, Performance, Fundamentals, Financial Health,
+Technicals, News, Competitors, Risks & Opportunities), plus a Streamlit
+web app with charts and download buttons.
+
+## How to install and run
+
+```bash
+# 1. Go into the project folder
+cd ai-stock-research-agent
+
+# 2. Make a virtual environment (keeps the packages tidy)
+python3 -m venv .venv
+source .venv/bin/activate        # on macOS / Linux
+
+# 3. Install the packages
+pip install -r requirements.txt
+
+# 4a. Research one stock from the terminal
+python3 research_agent.py NVDA
+
+# 4b. Or open the web app in your browser
+python3 -m streamlit run app.py
+# then open http://localhost:8501
+```
+
+Reports land in `reports/` (ignored by git, see `.gitignore`).
+
+## The scoring model (transparent, rule-based)
+
+Every criterion is a documented function in `research_agent.py`.
+Each one returns a score from 0–100, then the total is the weighted sum.
+
+| Criterion | Weight | How it is scored (from live data) |
+|---|---|---|
+| Company fundamentals | 25% | Profit margin, operating margin, ROE (each: >20% = 25 pts, 10–20% = 18, 0–10% = 10, negative = 0) and P/E (<25 = 25, 25–40 = 18, 40–60 = 10, >60 or negative = 5). Average of the available parts. |
+| Historical stock performance | 20% | Actual returns: 1-year (max 30 pts: >30% = 30, 10–30% = 22, 0–10% = 14, negative = 5), 5-year annualised (max 35: >20% = 35, 10–20% = 25, 0–10% = 15, negative = 5), 6-month (max 35: >10% = 35, 0–10% = 25, −10–0% = 12, below −10% = 5). |
+| Financial health | 15% | Debt/equity (max 30: <0.5 = 30, <1 = 22, <2 = 12, above = 5), current ratio (max 30: ≥1.5 = 30, ≥1 = 22, ≥0.8 = 12, below = 5), free cash flow (max 40: positive = 40, negative = 5). |
+| Growth potential | 15% | Revenue growth and earnings growth YoY (each: >20% = 50, 10–20% = 35, 0–10% = 20, negative = 5). |
+| Technical indicators | 10% | RSI 40–60 = 25, 30–40 or 60–70 = 20, overbought (>70) = 10, oversold (<30) = 15; price above SMA 50 = 25 else 10; price above SMA 200 = 25 else 10; MACD histogram positive = 25 else 10. |
+| Market sentiment | 10% | Keyword count on recent headlines: score = 50 + 10 × (positive − negative headlines), clamped 0–100. **This is a simple keyword count, not a language model.** |
+| Competitive advantage | 5% | Market cap (≥$500B = 40, ≥$100B = 30, ≥$10B = 20, below = 10) and gross margin vs peer average (above = 30, below = 15). |
+
+Each criterion's score is normalised by the parts that were actually
+available, so a missing data point cannot cap the score — it scores
+neutral (50) and the report says so.
+
+### Recommendation bands
+
+| AI Score | Recommendation |
+|---|---|
+| 85–100 | Strong Buy |
+| 70–84 | Buy |
+| 50–69 | Hold |
+| 30–49 | Sell |
+| 0–29 | Strong Sell |
+
+### Risk level
+
+Derived from beta and annualised volatility (and debt): beta > 1.5 or
+volatility > 40% = High; beta > 1.0 or volatility > 25% = Medium–High;
+beta ≥ 0.8 or volatility > 15% = Medium; otherwise Low–Medium.
+
+## Honesty rules
+
+- **Never invent numbers.** Every figure comes from a live fetch
+  (yfinance) or the report says "Not available".
+- A missing data point scores neutral (50) with an explicit note.
+- The weights and thresholds above are **starting assumptions that have
+  not been backtested** — backtesting them is a planned next step.
+
+## Disclaimer (also shown in the app and every report)
+
+> This report is generated by a rule-based research tool for learning and
+> decision support only. It is NOT financial advice and NOT an automated
+> investment advisor. The scoring weights and thresholds are starting
+> assumptions that have not been backtested. Past performance does not
+> guarantee future returns. Consult a qualified financial professional
+> before making investment decisions.
+
+## Data sources (v1)
+
+| What | Source | Key needed? |
+|---|---|---|
+| Prices, financials, company facts | yfinance (Yahoo Finance) | No |
+| News | yfinance `ticker.news` | No |
+| News (optional second source) | NewsAPI — only if `NEWSAPI_KEY` env var is set | Yes, optional |
+| SEC EDGAR | Not used in v1 — yfinance financials are the primary source (already proven in the stock dashboard project). EDGAR is a planned fallback. | — |
+| AI summary layer | Not used in v1. `llm_summary.py` is planned: it will only activate if `OPENAI_API_KEY` is set; otherwise the report uses the rule-based narrative. | Yes, later |
+
+## What's planned next
+
+1. **OpenAI Agents SDK layer** (`llm_summary.py`) — a written narrative
+   summary, only when an OpenAI key is available.
+2. **NewsAPI key** — richer news + sentiment when the user has a key.
+3. **Backtesting the weights** — test the scoring model against history
+   before trusting it.
+4. **GitHub repo** — `ai-stock-research-agent` (to create together).
+5. **GitHub Actions** — daily research runs.
+6. **Future enhancements** — portfolio analysis, stock screening, price
+   alerts, daily AI recommendations, multi-stock comparisons.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `research_agent.py` | The agent: fetch, technicals, scoring, JSON + Excel reports, CLI |
+| `app.py` | Streamlit web app: ticker input, score, charts, downloads |
+| `requirements.txt` | yfinance, streamlit, pandas, numpy, plotly, openpyxl, requests |
+| `README.md` | This file |
+| `.gitignore` | venv, caches, reports/, data/, .DS_Store |
